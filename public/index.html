@@ -422,6 +422,17 @@ if (storedMap.size > 0) {
         localStorage.setItem(LS_OFFSET, String(data.offset));
         document.getElementById("statOffset").textContent = String(data.offset);
       }
+      if (data.config && typeof data.config === "object") {
+        const c = data.config;
+        if (c.mode) { document.getElementById("mode").value = c.mode; toggleMode(); }
+        if (c.pattern) document.getElementById("pattern").value = c.pattern;
+        if (c.length) document.getElementById("length").value = c.length;
+        if (typeof c.letters === "boolean") document.getElementById("letters").checked = c.letters;
+        if (typeof c.digits === "boolean") document.getElementById("digits").checked = c.digits;
+        if (typeof c.underscore === "boolean") document.getElementById("underscore").checked = c.underscore;
+        if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
+        if (c.running && !running) setStatus("24/7 Cron Active", "live");
+      }
       if (Array.isArray(data.stored)) {
         storedMap.clear();
         for (const item of data.stored) {
@@ -435,11 +446,33 @@ if (storedMap.size > 0) {
   } catch (_) {}
 })();
 
+function currentConfig(isRunning) {
+  return {
+    running: isRunning,
+    mode: document.getElementById("mode").value,
+    pattern: document.getElementById("pattern").value,
+    length: parseInt(document.getElementById("length").value || "4", 10),
+    letters: document.getElementById("letters").checked,
+    digits: document.getElementById("digits").checked,
+    underscore: document.getElementById("underscore").checked,
+    discord_webhook: document.getElementById("webhook").value || null
+  };
+}
+
+function saveCloudConfig(isRunning) {
+  fetch("/api/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save_config", config: currentConfig(isRunning) })
+  }).catch(() => {});
+}
+
 function stopScan() {
   running = false;
   document.getElementById("startBtn").disabled = false;
   document.getElementById("stopBtn").disabled = true;
   setStatus("Stopped");
+  saveCloudConfig(false);
 }
 
 async function startScan() {
@@ -447,6 +480,7 @@ async function startScan() {
   document.getElementById("startBtn").disabled = true;
   document.getElementById("stopBtn").disabled = false;
   setStatus("Scanning", "live");
+  saveCloudConfig(true);
 
   let offset = parseInt(document.getElementById("offset").value || "0", 10);
   while (running) {

@@ -8,7 +8,12 @@ API_DIR = Path(__file__).resolve().parent
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
-from _shared import delete_cloud_stored, load_cloud_state, save_cloud_offset  # noqa: E402
+from _shared import (  # noqa: E402
+    delete_cloud_stored,
+    load_cloud_state,
+    save_cloud_config,
+    save_cloud_offset,
+)
 
 
 class handler(BaseHTTPRequestHandler):
@@ -29,6 +34,8 @@ class handler(BaseHTTPRequestHandler):
                 asyncio.run(save_cloud_offset(0))
             elif action == "delete_stored" and body.get("username"):
                 asyncio.run(delete_cloud_stored(str(body["username"])))
+            elif action == "save_config" and isinstance(body.get("config"), dict):
+                asyncio.run(save_cloud_config(body["config"]))
             self._send_json(200, {"ok": True})
         except Exception as exc:
             self._send_json(500, {"detail": str(exc)})

@@ -53,19 +53,33 @@ async def _redis_cmd(session: aiohttp.ClientSession, *args) -> object:
 async def load_cloud_state() -> dict:
     url, token = _upstash_creds()
     if not url or not token:
-        return {"enabled": False, "offset": 0, "stored": []}
+        return {"enabled": False, "offset": 0, "stored": [], "config": {}}
     timeout = aiohttp.ClientTimeout(total=5.0)
     async with aiohttp.ClientSession(timeout=timeout) as session:
-        raw_offset, raw_stored = await asyncio.gather(
+        raw_offset, raw_stored, raw_config = await asyncio.gather(
             _redis_cmd(session, "GET", "rblx:offset"),
             _redis_cmd(session, "GET", "rblx:stored"),
+            _redis_cmd(session, "GET", "rblx:config"),
         )
     offset = int(raw_offset) if raw_offset and str(raw_offset).isdigit() else 0
     try:
         stored = json.loads(raw_stored) if raw_stored else []
     except Exception:
         stored = []
-    return {"enabled": True, "offset": offset, "stored": stored}
+    try:
+        config = json.loads(raw_config) if raw_config else {}
+    except Exception:
+        config = {}
+    return {"enabled": True, "offset": offset, "stored": stored, "config": config}
+
+
+async def save_cloud_config(config: dict) -> None:
+    url, token = _upstash_creds()
+    if not url or not token:
+        return
+    timeout = aiohttp.ClientTimeout(total=5.0)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        await _redis_cmd(session, "SET", "rblx:config", json.dumps(config))
 
 
 async def save_cloud_offset(offset: int) -> None:
@@ -334,4 +348,62 @@ async def run_scan_batch(body: dict) -> dict:
         "available": available,
         "rate_limited": rate_limited,
         "retry_after": retry_after,
+    }
+
+
+async def run_cron_tick() -> dict:
+    """Called by an external/Vercel cron every minute to scan & recheck 24/7."""
+    state = await load_cloud_state()
+    if not state.get("enabled"):
+        return {"ok": False, "reason": "Upstash Redis not configured"}
+
+    started = time.monotonic()
+    now_ms = int(time.time() * 1000)
+    rechecked = 0
+
+    # 1. Recheck any stored usernames older than 60 minutes
+    due = [
+        item["username"]
+        for item in state.get("stored", [])
+        if item.get("username") and (now_ms - int(item.get("lastChecked") or 0) >= 60 * 60 * 1000)
+    ]
+    if due:
+        res = await run_recheck_found({"usernames": due[:100]})
+        rechecked = len(res.get("results", []))
+
+    # 2. If background scanning is enabled, run batches up to ~6.5s
+    config = state.get("config") or {}
+    if not config.get("running"):
+        return {"ok": True, "scanning": False, "rechecked": rechecked, "offset": state["offset"]}
+
+    offset = state["offset"]
+    batches = 0
+    found_total: list[str] = []
+    done = False
+
+    while time.monotonic() - started < 6.5:
+        req_body = dict(config)
+        req_body["offset"] = offset
+        req_body["batch_size"] = 100
+        res = await run_scan_batch(req_body)
+        batches += 1
+        if res.get("rate_limited"):
+            break
+        offset = res["next_offset"]
+        found_total.extend(res.get("available", []))
+        if res.get("done"):
+            done = True
+            config["running"] = False
+            await save_cloud_config(config)
+            break
+        await asyncio.sleep(0.25)
+
+    return {
+        "ok": True,
+        "scanning": not done,
+        "done": done,
+        "batches": batches,
+        "offset": offset,
+        "found": found_total,
+        "rechecked": rechecked,
     }

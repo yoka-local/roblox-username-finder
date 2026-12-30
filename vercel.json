@@ -4,12 +4,14 @@
     { "src": "public/**", "use": "@vercel/static" },
     { "src": "api/scan-batch.py", "use": "@vercel/python" },
     { "src": "api/recheck-found.py", "use": "@vercel/python" },
-    { "src": "api/state.py", "use": "@vercel/python" }
+    { "src": "api/state.py", "use": "@vercel/python" },
+    { "src": "api/cron.py", "use": "@vercel/python" }
   ],
   "routes": [
     { "src": "/api/scan-batch", "dest": "/api/scan-batch.py" },
     { "src": "/api/recheck-found", "dest": "/api/recheck-found.py" },
     { "src": "/api/state", "dest": "/api/state.py" },
+    { "src": "/api/cron", "dest": "/api/cron.py" },
     { "src": "/(.*)", "dest": "/public/$1" }
   ]
 }
