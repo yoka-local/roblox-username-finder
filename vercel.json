@@ -1,3 +1,13 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "version": 2,
+  "builds": [
+    { "src": "public/**", "use": "@vercel/static" },
+    { "src": "api/scan-batch.py", "use": "@vercel/python" },
+    { "src": "api/recheck-found.py", "use": "@vercel/python" }
+  ],
+  "routes": [
+    { "src": "/api/scan-batch", "dest": "/api/scan-batch.py" },
+    { "src": "/api/recheck-found", "dest": "/api/recheck-found.py" },
+    { "src": "/(.*)", "dest": "/public/$1" }
+  ]
 }
