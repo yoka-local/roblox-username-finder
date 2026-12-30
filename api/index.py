@@ -25,6 +25,10 @@ from generator import (  # noqa: E402
 app = FastAPI(title="Roblox Rare Username Finder")
 
 
+class RecheckRequest(BaseModel):
+    usernames: list[str] = Field(default_factory=list, max_length=100)
+
+
 class ScanBatchRequest(BaseModel):
     mode: str = Field(default="pattern", pattern="^(pattern|bruteforce)$")
     pattern: str = "CVCV"
@@ -85,6 +89,57 @@ async def _notify_discord(
             pass
     except Exception:
         pass
+
+
+@app.post("/api/recheck-found")
+async def recheck_found(req: RecheckRequest):
+    candidates = [u.strip() for u in req.usernames if u and u.strip()][:100]
+    if not candidates:
+        return {"results": [], "rate_limited": False, "retry_after": 0.0}
+
+    timeout = aiohttp.ClientTimeout(total=8.5)
+    connector = aiohttp.TCPConnector(limit=16)
+    results: list[dict[str, object]] = []
+    rate_limited = False
+    retry_after = 0.0
+
+    async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+        taken_lower: set[str] = set()
+        payload = {"usernames": candidates, "excludeBannedUsers": False}
+        async with session.post(BATCH_USERS_URL, json=payload) as resp:
+            if resp.status == 429:
+                ra = resp.headers.get("Retry-After")
+                retry_after = float(ra) if ra and ra.isdigit() else 3.0
+                return {"results": [], "rate_limited": True, "retry_after": retry_after}
+            if resp.status != 200:
+                raise HTTPException(status_code=502, detail=f"Roblox batch API returned {resp.status}")
+            data = await resp.json()
+            for item in data.get("data", []):
+                req_name = item.get("requestedUsername")
+                if req_name:
+                    taken_lower.add(req_name.lower())
+
+        survivors: list[str] = []
+        for name in candidates:
+            if name.lower() in taken_lower:
+                results.append({"username": name, "status": "TAKEN (Batch)", "available": False})
+            else:
+                survivors.append(name)
+
+        if survivors:
+            sem = asyncio.Semaphore(8)
+            val_outcomes = await asyncio.gather(
+                *[_validate_candidate(session, sem, name) for name in survivors]
+            )
+            for name, status, was_rl in val_outcomes:
+                if was_rl:
+                    rate_limited = True
+                    retry_after = max(retry_after, 3.0)
+                results.append(
+                    {"username": name, "status": status, "available": status == "AVAILABLE"}
+                )
+
+    return {"results": results, "rate_limited": rate_limited, "retry_after": retry_after}
 
 
 @app.post("/api/scan-batch")
@@ -294,6 +349,7 @@ async def index():
       <div class="row">
         <button id="startBtn" class="start" onclick="startScan()">Start Scan</button>
         <button id="stopBtn" class="stop" onclick="stopScan()" disabled>Stop</button>
+        <button class="sec" onclick="recheckStored(true)">Recheck Found Now</button>
         <button class="sec" onclick="resetProgress()">Reset Offset</button>
         <button class="sec" onclick="exportFound()">Download .txt</button>
       </div>
@@ -302,7 +358,8 @@ async def index():
     <div class="card stats">
       <div class="stat">Status: <b id="status">Idle</b></div>
       <div class="stat">Offset: <b id="statOffset">0</b> / <b id="statTotal">0</b></div>
-      <div class="stat">Found: <b id="statFound" class="ok">0</b></div>
+      <div class="stat">Stored: <b id="statFound" class="ok">0</b></div>
+      <div class="stat">Next 60m Recheck: <b id="statRecheck">-</b></div>
     </div>
 
     <div class="split">
@@ -311,21 +368,39 @@ async def index():
         <pre id="logBox"></pre>
       </div>
       <div class="card">
-        <label>Available Usernames</label>
-        <pre id="foundBox" class="ok"></pre>
+        <label>Stored Usernames (auto-rechecked every 60 min)</label>
+        <pre id="foundBox"></pre>
       </div>
     </div>
   </div>
 
 <script>
 let running = false;
-const LS_FOUND = "rblx_found_v1";
+const LS_FOUND_V1 = "rblx_found_v1";
+const LS_FOUND = "rblx_found_v2";
 const LS_OFFSET = "rblx_offset_v1";
+const RECHECK_MS = 60 * 60 * 1000;
 
-let foundSet = new Set(JSON.parse(localStorage.getItem(LS_FOUND) || "[]"));
+let storedMap = new Map();
+const rawV2 = localStorage.getItem(LS_FOUND);
+if (rawV2) {{
+  for (const item of JSON.parse(rawV2)) {{
+    storedMap.set(item.username.toLowerCase(), item);
+  }}
+}} else {{
+  const rawV1 = JSON.parse(localStorage.getItem(LS_FOUND_V1) || "[]");
+  for (const name of rawV1) {{
+    storedMap.set(name.toLowerCase(), {{ username: name, status: "AVAILABLE", lastChecked: Date.now() }});
+  }}
+  if (rawV1.length) saveStored();
+}}
 renderFound();
 const savedOffset = localStorage.getItem(LS_OFFSET);
 if (savedOffset) document.getElementById("offset").value = savedOffset;
+
+function saveStored() {{
+  localStorage.setItem(LS_FOUND, JSON.stringify(Array.from(storedMap.values())));
+}}
 
 function toggleMode() {{
   const isPat = document.getElementById("mode").value === "pattern";
@@ -334,7 +409,7 @@ function toggleMode() {{
   document.getElementById("bruteOpts").style.display = isPat ? "none" : "grid";
 }}
 
-function logLine(text, cls = "") {{
+function logLine(text) {{
   const box = document.getElementById("logBox");
   const lines = box.textContent ? box.textContent.split("\\n") : [];
   lines.push(text);
@@ -344,8 +419,15 @@ function logLine(text, cls = "") {{
 }}
 
 function renderFound() {{
-  document.getElementById("statFound").textContent = foundSet.size;
-  document.getElementById("foundBox").textContent = Array.from(foundSet).join("\\n");
+  const items = Array.from(storedMap.values());
+  const availCount = items.filter(i => i.status === "AVAILABLE").length;
+  document.getElementById("statFound").textContent = availCount + " avail / " + items.length + " total";
+  document.getElementById("foundBox").textContent = items
+    .map(i => {{
+      const t = i.lastChecked ? new Date(i.lastChecked).toLocaleTimeString() : "-";
+      return `${{i.username}} | ${{i.status}} | ${{t}}`;
+    }})
+    .join("\\n");
 }}
 
 function resetProgress() {{
@@ -355,11 +437,60 @@ function resetProgress() {{
 }}
 
 function exportFound() {{
-  const blob = new Blob([Array.from(foundSet).join("\\n") + "\\n"], {{ type: "text/plain" }});
+  const avail = Array.from(storedMap.values())
+    .filter(i => i.status === "AVAILABLE")
+    .map(i => i.username);
+  const blob = new Blob([avail.join("\\n") + "\\n"], {{ type: "text/plain" }});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "available_usernames.txt";
   a.click();
+}}
+
+async function recheckStored(force = false) {{
+  const now = Date.now();
+  const due = Array.from(storedMap.values()).filter(
+    i => force || !i.lastChecked || (now - i.lastChecked >= RECHECK_MS)
+  );
+  if (!due.length) return;
+  logLine(`[Recheck] Checking ${{due.length}} stored username(s)...`);
+  for (let i = 0; i < due.length; i += 100) {{
+    const chunk = due.slice(i, i + 100).map(x => x.username);
+    try {{
+      const res = await fetch("/api/recheck-found", {{
+        method: "POST",
+        headers: {{ "Content-Type": "application/json" }},
+        body: JSON.stringify({{ usernames: chunk }})
+      }});
+      const data = await res.json();
+      if (data.rate_limited) {{
+        logLine("[Recheck] Rate limited, will retry next cycle.");
+        break;
+      }}
+      for (const r of data.results || []) {{
+        storedMap.set(r.username.toLowerCase(), {{
+          username: r.username,
+          status: r.status,
+          lastChecked: Date.now()
+        }});
+        if (!r.available) {{
+          logLine(`[Recheck] ${{r.username}} is now ${{r.status}}`);
+        }}
+      }}
+      saveStored();
+      renderFound();
+    }} catch (err) {{
+      logLine("[Recheck] Error: " + err.message);
+    }}
+  }}
+  const nextAt = new Date(Date.now() + RECHECK_MS).toLocaleTimeString();
+  document.getElementById("statRecheck").textContent = nextAt;
+}}
+
+setInterval(() => recheckStored(false), 60 * 1000);
+if (storedMap.size > 0) {{
+  recheckStored(false);
+  document.getElementById("statRecheck").textContent = new Date(Date.now() + RECHECK_MS).toLocaleTimeString();
 }}
 
 function stopScan() {{
@@ -423,9 +554,10 @@ async function startScan() {{
         logLine("[Batch] Checked " + data.results.length + " names (offset " + offset + "/" + data.total + ")");
       }}
       for (const name of data.available) {{
-        if (!foundSet.has(name)) {{
-          foundSet.add(name);
-          localStorage.setItem(LS_FOUND, JSON.stringify(Array.from(foundSet)));
+        const key = name.toLowerCase();
+        if (!storedMap.has(key) || storedMap.get(key).status !== "AVAILABLE") {{
+          storedMap.set(key, {{ username: name, status: "AVAILABLE", lastChecked: Date.now() }});
+          saveStored();
           renderFound();
         }}
       }}
