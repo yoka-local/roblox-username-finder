@@ -115,6 +115,10 @@
 
     .split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
     @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+    .target-logs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .tlog-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .tlog-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--text); }
+    .tlog-list { height: 220px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.5; }
     .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
     .fpill {
       background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
@@ -222,15 +226,19 @@
     <div class="split">
       <div class="card">
         <div class="panel-head">
-          <label style="margin:0;">Live Scan Log</label>
+          <label style="margin:0;">Live Scan Logs (Per Target)</label>
           <div style="display:flex; gap:8px; align-items:center;">
             <label style="margin:0; display:flex; gap:5px; align-items:center; font-size:11px; cursor:pointer;">
               <input type="checkbox" id="showTaken" checked style="width:auto;" /> Show Taken
             </label>
-            <button class="fpill" onclick="document.getElementById('logBox').innerHTML=''">Clear</button>
+            <button class="fpill" onclick="clearAllLogs()">Clear All</button>
           </div>
         </div>
-        <div id="logBox" class="log-list"></div>
+        <div id="targetLogsGrid" class="target-logs-grid"></div>
+        <div style="margin-top: 12px;">
+          <label style="margin-bottom:6px;">System &amp; Recheck Log</label>
+          <div id="logBox" class="log-list" style="height: 120px;"></div>
+        </div>
       </div>
       <div class="card">
         <div class="panel-head">
@@ -363,8 +371,54 @@ function logLine(text, kind = "") {
   const ts = new Date().toLocaleTimeString([], { hour12: false });
   div.textContent = `[${ts}] ${text}`;
   box.appendChild(div);
-  while (box.children.length > 250) box.removeChild(box.firstChild);
+  while (box.children.length > 150) box.removeChild(box.firstChild);
   box.scrollTop = box.scrollHeight;
+}
+
+function logTargetLine(targetId, text, kind = "") {
+  const box = document.getElementById(`tlog_${targetId}`);
+  if (!box) return logLine(text, kind);
+  const div = document.createElement("div");
+  div.className = "log-item" + (kind ? " " + kind : "");
+  const ts = new Date().toLocaleTimeString([], { hour12: false });
+  div.textContent = `[${ts}] ${text}`;
+  box.appendChild(div);
+  while (box.children.length > 150) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearAllLogs() {
+  document.getElementById("logBox").innerHTML = "";
+  for (const t of targets) {
+    const el = document.getElementById(`tlog_${t.id}`);
+    if (el) el.innerHTML = "";
+  }
+}
+
+function syncTargetLogBoxes() {
+  const grid = document.getElementById("targetLogsGrid");
+  const existing = new Map();
+  for (const child of Array.from(grid.children)) {
+    existing.set(child.dataset.tid, child);
+  }
+  const activeIds = new Set(targets.map(t => String(t.id)));
+  for (const [tid, el] of existing.entries()) {
+    if (!activeIds.has(tid)) el.remove();
+  }
+  const activeWeightSum = targets.reduce((s, t) => s + (t.done ? 0 : Math.max(1, t.weight)), 0);
+  for (const t of targets) {
+    const tid = String(t.id);
+    const share = t.done ? 0 : Math.round((Math.max(1, t.weight) / Math.max(1, activeWeightSum)) * 100);
+    let box = existing.get(tid);
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "tlog-box";
+      box.dataset.tid = tid;
+      box.innerHTML = `<div class="tlog-head"><span class="tlog-title"></span><button class="fpill" onclick="document.getElementById('tlog_${tid}').innerHTML=''">Clear</button></div><div id="tlog_${tid}" class="tlog-list"></div>`;
+      grid.appendChild(box);
+    }
+    box.querySelector(".tlog-title").textContent = `${targetLabel(t)} (${share}%)`;
+  }
 }
 
 function addTarget() {
@@ -494,6 +548,7 @@ function renderTargets() {
     card.append(top, foot);
     list.appendChild(card);
   });
+  syncTargetLogBoxes();
 }
 
 function copyName(name) {
@@ -712,11 +767,10 @@ async function startScan(skipCloudSave = false) {
         target.offset = Math.max(target.offset, data.next_offset || 0);
         if (data.done) target.done = true;
 
-        const lbl = targetLabel(target);
         for (const item of data.results || []) {
-          if (item.status === "AVAILABLE") logLine(`[${lbl}] ${item.username} -> AVAILABLE`, "log-ok");
-          else if (!item.status.startsWith("TAKEN")) logLine(`[${lbl}] ${item.username} -> ${item.status}`, "log-warn");
-          else if (showTaken) logLine(`[${lbl}] ${item.username} -> ${item.status}`);
+          if (item.status === "AVAILABLE") logTargetLine(target.id, `${item.username} -> AVAILABLE`, "log-ok");
+          else if (!item.status.startsWith("TAKEN")) logTargetLine(target.id, `${item.username} -> ${item.status}`, "log-warn");
+          else if (showTaken) logTargetLine(target.id, `${item.username} -> ${item.status}`);
         }
         for (const name of data.available || []) {
           const key = name.toLowerCase();
