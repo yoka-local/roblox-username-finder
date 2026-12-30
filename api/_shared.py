@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 import aiohttp
-from fastapi import FastAPI, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -19,8 +19,6 @@ from generator import (  # noqa: E402
     gen_bruteforce,
     gen_pattern,
 )
-
-app = FastAPI(title="Roblox Rare Username Finder API")
 
 
 class RecheckRequest(BaseModel):
@@ -44,7 +42,6 @@ async def _validate_candidate(
     sem: asyncio.Semaphore,
     username: str,
 ) -> tuple[str, str, bool]:
-    """Validate a surviving username against Roblox's auth validate endpoint."""
     params = {
         "username": username,
         "birthday": "2000-01-01T00:00:00.000Z",
@@ -89,8 +86,7 @@ async def _notify_discord(
         pass
 
 
-@app.post("/api/recheck-found")
-async def recheck_found(req: RecheckRequest):
+async def run_recheck_found(req: RecheckRequest) -> dict:
     candidates = [u.strip() for u in req.usernames if u and u.strip()][:100]
     if not candidates:
         return {"results": [], "rate_limited": False, "retry_after": 0.0}
@@ -140,8 +136,7 @@ async def recheck_found(req: RecheckRequest):
     return {"results": results, "rate_limited": rate_limited, "retry_after": retry_after}
 
 
-@app.post("/api/scan-batch")
-async def scan_batch(req: ScanBatchRequest):
+async def run_scan_batch(req: ScanBatchRequest) -> dict:
     try:
         if req.mode == "pattern":
             total = count_pattern(req.pattern)
