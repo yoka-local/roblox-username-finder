@@ -392,6 +392,54 @@ async def run_cron_tick() -> dict:
     if not config.get("running"):
         return {"ok": True, "scanning": False, "rechecked": rechecked, "offset": state["offset"]}
 
+    targets = config.get("targets")
+    if isinstance(targets, list) and targets:
+        batches = 0
+        found_total: list[str] = []
+        cursor = int(config.get("rr_cursor", 0))
+        pool = []
+        for idx, t in enumerate(targets):
+            if not t.get("done"):
+                w = max(1, min(100, int(t.get("weight", 50))))
+                pool.extend([idx] * max(1, round(w / 10)))
+
+        while pool and (time.monotonic() - started < 6.5):
+            t_idx = pool[cursor % len(pool)]
+            cursor += 1
+            t = targets[t_idx]
+            if t.get("done"):
+                pool = [i for i in pool if i != t_idx]
+                continue
+            req_body = dict(t)
+            req_body["offset"] = int(t.get("offset", 0))
+            req_body["batch_size"] = 100
+            req_body["discord_webhook"] = config.get("discord_webhook")
+            res = await run_scan_batch(req_body)
+            batches += 1
+            if res.get("rate_limited"):
+                break
+            t["offset"] = res["next_offset"]
+            t["total"] = res["total"]
+            found_total.extend(res.get("available", []))
+            if res.get("done"):
+                t["done"] = True
+                pool = [i for i in pool if i != t_idx]
+            await asyncio.sleep(0.25)
+
+        config["rr_cursor"] = cursor
+        all_done = all(t.get("done") for t in targets)
+        if all_done:
+            config["running"] = False
+        await save_cloud_config(config)
+        return {
+            "ok": True,
+            "scanning": not all_done,
+            "done": all_done,
+            "batches": batches,
+            "found": found_total,
+            "rechecked": rechecked,
+        }
+
     offset = state["offset"]
     batches = 0
     found_total: list[str] = []

@@ -9,7 +9,6 @@
       --bg: #080b11;
       --surface: #111622;
       --surface-2: #0c1018;
-      --surface-hover: #182032;
       --border: #1f293d;
       --border-hi: #2e3d59;
       --text: #edf2f7;
@@ -36,7 +35,7 @@
       padding: 24px 16px 48px;
       min-height: 100vh;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 1140px; margin: 0 auto; display: grid; gap: 16px; }
     .card {
       background: rgba(17, 22, 34, 0.92);
       border: 1px solid var(--border);
@@ -67,42 +66,37 @@
     .pill.live .dot { animation: pulse 1.4s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
 
-    .tabs {
-      display: inline-flex; background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 3px; gap: 4px; margin-bottom: 14px;
-    }
-    .tab {
-      background: transparent; border: 0; color: var(--muted); padding: 7px 14px;
-      border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .tab.active { background: var(--blue); color: #fff; }
-
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    @media (max-width: 760px) { .grid, .grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .grid-3 { grid-template-columns: 1fr; } }
 
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
     input, select {
       width: 100%; background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 14px;
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
       outline: none; transition: border-color 0.15s;
     }
     input:focus, select:focus { border-color: var(--blue); }
 
-    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .chip {
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    .targets-list { display: grid; gap: 10px; }
+    .target-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+      display: grid; gap: 10px;
     }
-    .chip:hover { border-color: var(--blue); color: var(--text); }
-
-    .chk { display: flex; gap: 14px; align-items: center; min-height: 38px; font-size: 13px; }
-    .chk label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--text); cursor: pointer; }
+    .target-top {
+      display: grid; grid-template-columns: 140px 1fr 110px 120px auto; gap: 10px; align-items: end;
+    }
+    @media (max-width: 860px) { .target-top { grid-template-columns: 1fr 1fr; } }
+    .chk { display: flex; gap: 12px; align-items: center; min-height: 35px; font-size: 12px; }
+    .chk label { display: flex; gap: 5px; align-items: center; margin: 0; color: var(--text); cursor: pointer; }
     .chk input { width: auto; accent-color: var(--blue); }
 
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+    .target-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+    .mini-track { flex: 1; height: 5px; background: var(--surface); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .mini-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--green)); transition: width 0.25s; }
+
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
     button.btn {
-      border: 1px solid transparent; border-radius: 8px; padding: 9px 16px;
+      border: 1px solid transparent; border-radius: 8px; padding: 9px 15px;
       font-size: 13px; font-weight: 600; cursor: pointer; color: #fff;
       background: var(--blue); transition: filter 0.15s, transform 0.05s;
     }
@@ -115,33 +109,21 @@
 
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 760px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
-    .stat-box {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-    }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
     .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .stat-val { font-size: 19px; font-weight: 700; margin-top: 5px; font-variant-numeric: tabular-nums; }
-    .progress-track {
-      height: 7px; background: var(--surface-2); border-radius: 999px;
-      overflow: hidden; margin-top: 14px; border: 1px solid var(--border);
-    }
-    .progress-fill {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, var(--blue), var(--green));
-      transition: width 0.25s ease;
-    }
 
-    .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+    .split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
     @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
     .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
-    .filter-pills { display: flex; gap: 4px; }
     .fpill {
       background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .fpill.active { background: var(--blue-bg); border-color: var(--blue); color: var(--text); }
 
     .log-list {
-      height: 350px; overflow-y: auto; background: var(--surface-2);
+      height: 360px; overflow-y: auto; background: var(--surface-2);
       border: 1px solid var(--border); border-radius: 9px; padding: 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55;
     }
@@ -150,13 +132,11 @@
     .log-warn { color: var(--amber); }
     .log-err { color: var(--red); }
 
-    .found-list { height: 350px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .found-list { height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
     .found-card {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
-      transition: border-color 0.15s;
     }
-    .found-card:hover { border-color: var(--border-hi); }
     .found-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700; cursor: pointer; }
     .found-name:hover { color: var(--blue); }
     .found-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
@@ -173,7 +153,7 @@
         <div class="logo">R</div>
         <div>
           <h1>Roblox Rare Username Finder</h1>
-          <div class="sub">2-stage batch scanner · 60-min availability recheck · 24/7 cron &amp; Discord alerts</div>
+          <div class="sub">Weighted multi-search · 60-min availability recheck · 24/7 cron &amp; Discord alerts</div>
         </div>
       </div>
       <div class="badges">
@@ -184,65 +164,36 @@
     </div>
 
     <div class="card">
-      <div class="tabs">
-        <button id="tabPattern" class="tab active" onclick="setMode('pattern')">Pattern Brute-Force</button>
-        <button id="tabBrute" class="tab" onclick="setMode('bruteforce')">Raw Brute-Force (3–6)</button>
+      <div class="panel-head">
+        <div>
+          <label style="margin:0; font-size:13px; color:var(--text); font-weight:600;">Search Targets (Weighted Split)</label>
+          <div class="sub">Assign % weights across multiple searches (e.g. 80% on 4-letter + 20% on 5-letter).</div>
+        </div>
+        <button class="btn sec" onclick="addTarget()">+ Add Search Target</button>
       </div>
 
-      <div id="patternOpts">
-        <label>Pattern(s) — comma-separated for multi-search (C = consonant, V = vowel, L = letter, D = digit, _ = underscore)</label>
-        <input id="pattern" value="CVCV" placeholder="e.g. CVCV, L_LL, LL_L" />
-        <div class="chips">
-          <button class="chip" onclick="pickPattern('CVCV')">CVCV</button>
-          <button class="chip" onclick="pickPattern('CVCVC')">CVCVC</button>
-          <button class="chip" onclick="pickPattern('CVCCV')">CVCCV</button>
-          <button class="chip" onclick="pickPattern('L_LL')">L_LL</button>
-          <button class="chip" onclick="pickPattern('LL_L')">LL_L</button>
-          <button class="chip" onclick="pickPattern('CVCV, L_LL, LL_L')">Multi: CVCV+L_LL+LL_L</button>
-          <button class="chip" onclick="pickPattern('LLDD')">LLDD</button>
-          <button class="chip" onclick="pickPattern('CVCVDD')">CVCVDD</button>
-        </div>
-      </div>
-
-      <div id="bruteOpts" class="grid" style="display: none;">
-        <div>
-          <label>Length (3–6)</label>
-          <input id="length" type="number" value="4" min="3" max="6" />
-        </div>
-        <div>
-          <label>Characters</label>
-          <div class="chk">
-            <label><input type="checkbox" id="letters" checked /> a-z</label>
-            <label><input type="checkbox" id="digits" /> 0-9</label>
-            <label><input type="checkbox" id="underscore" /> _</label>
-          </div>
-        </div>
-      </div>
+      <div id="targetsList" class="targets-list"></div>
 
       <div class="grid-3" style="margin-top: 14px;">
         <div>
-          <label>Start Offset (auto-saved)</label>
-          <input id="offset" type="number" value="0" min="0" />
-        </div>
-        <div>
-          <label>Parallel Workers (Multi-Search: 1–4)</label>
+          <label>Parallel Workers (1–4)</label>
           <input id="workers" type="number" value="2" min="1" max="4" />
         </div>
         <div>
-          <label>Delay Between Batches (ms)</label>
+          <label>Delay Between Cycles (ms)</label>
           <input id="delayMs" type="number" value="800" min="0" />
         </div>
-      </div>
-      <div style="margin-top: 12px;">
-        <label>Discord Webhook URL (optional)</label>
-        <input id="webhook" placeholder="https://discord.com/api/webhooks/..." />
+        <div>
+          <label>Discord Webhook URL (optional)</label>
+          <input id="webhook" placeholder="https://discord.com/api/webhooks/..." />
+        </div>
       </div>
 
       <div class="actions">
-        <button id="startBtn" class="btn start" onclick="startScan(false)">Start Scan</button>
+        <button id="startBtn" class="btn start" onclick="startScan(false)">Start Multi-Search</button>
         <button id="stopBtn" class="btn stop" onclick="stopScan()" disabled>Stop</button>
         <button class="btn sec" onclick="recheckStored(true)">Recheck Found Now</button>
-        <button class="btn sec" onclick="resetProgress()">Reset Offset</button>
+        <button class="btn sec" onclick="resetAllOffsets()">Reset All Offsets</button>
         <button class="btn sec" onclick="exportFound()">Download .txt</button>
       </div>
     </div>
@@ -250,8 +201,8 @@
     <div class="card">
       <div class="stats-grid">
         <div class="stat-box">
-          <div class="stat-label">Progress</div>
-          <div class="stat-val" id="statOffset">0 / 0</div>
+          <div class="stat-label">Active Targets</div>
+          <div class="stat-val" id="statTargets">0</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">Available</div>
@@ -266,7 +217,6 @@
           <div class="stat-val" id="statRecheck" style="font-size: 15px;">—</div>
         </div>
       </div>
-      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
     </div>
 
     <div class="split">
@@ -285,7 +235,7 @@
       <div class="card">
         <div class="panel-head">
           <label style="margin:0;">Stored Usernames (Click to Copy)</label>
-          <div class="filter-pills">
+          <div style="display:flex; gap:4px;">
             <button id="fAll" class="fpill active" onclick="setFilter('all')">All</button>
             <button id="fAvail" class="fpill" onclick="setFilter('avail')">Available</button>
             <button id="fTaken" class="fpill" onclick="setFilter('taken')">Taken</button>
@@ -297,18 +247,20 @@
   </div>
 
 <script>
-let mode = "pattern";
-let running = false;
-let currentOffset = 0;
-let offsetDirty = false;
-let filterMode = "all";
-
 const LS_FOUND_V1 = "rblx_found_v1";
 const LS_FOUND = "rblx_found_v2";
-const LS_OFFSET = "rblx_offset_v1";
 const LS_RUNNING = "rblx_running_v1";
-const LS_CONFIG = "rblx_config_v1";
+const LS_CONFIG = "rblx_targets_cfg_v1";
 const RECHECK_MS = 60 * 60 * 1000;
+
+let running = false;
+let filterMode = "all";
+let rrCursor = 0;
+
+let targets = [
+  { id: 1, mode: "bruteforce", pattern: "CVCV", length: 4, letters: true, digits: false, underscore: false, weight: 80, offset: 0, total: 0, done: false },
+  { id: 2, mode: "pattern", pattern: "CVCVC", length: 5, letters: true, digits: false, underscore: false, weight: 20, offset: 0, total: 0, done: false }
+];
 
 let storedMap = new Map();
 const rawV2 = localStorage.getItem(LS_FOUND);
@@ -324,66 +276,70 @@ if (rawV2) {
   if (rawV1.length) saveStored();
 }
 
-function applyConfig(c) {
-  if (!c || typeof c !== "object") return;
-  if (c.mode) setMode(c.mode);
-  if (c.pattern) document.getElementById("pattern").value = c.pattern;
-  if (c.length) document.getElementById("length").value = c.length;
-  if (typeof c.letters === "boolean") document.getElementById("letters").checked = c.letters;
-  if (typeof c.digits === "boolean") document.getElementById("digits").checked = c.digits;
-  if (typeof c.underscore === "boolean") document.getElementById("underscore").checked = c.underscore;
-  if (c.delayMs !== undefined) document.getElementById("delayMs").value = c.delayMs;
-  if (c.workers !== undefined) document.getElementById("workers").value = c.workers;
-  if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
-}
-
-function saveLocalConfig() {
-  const cfg = currentConfig(running);
-  cfg.delayMs = parseInt(document.getElementById("delayMs").value || "800", 10);
-  cfg.workers = Math.max(1, Math.min(4, parseInt(document.getElementById("workers").value || "2", 10)));
-  localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
-}
-
 try {
-  const rawCfg = localStorage.getItem(LS_CONFIG);
-  if (rawCfg) applyConfig(JSON.parse(rawCfg));
+  const savedCfg = JSON.parse(localStorage.getItem(LS_CONFIG) || "null");
+  if (savedCfg) applyConfig(savedCfg);
 } catch (_) {}
 
-for (const id of ["pattern", "length", "letters", "digits", "underscore", "workers", "delayMs", "webhook"]) {
+for (const id of ["workers", "delayMs", "webhook"]) {
   document.getElementById(id).addEventListener("change", saveLocalConfig);
 }
 
-const savedOffset = parseInt(localStorage.getItem(LS_OFFSET) || "0", 10);
-if (!Number.isNaN(savedOffset)) {
-  currentOffset = savedOffset;
-  document.getElementById("offset").value = savedOffset;
-}
-document.getElementById("offset").addEventListener("input", () => { offsetDirty = true; });
+renderTargets();
 renderFound();
 
 function saveStored() {
   localStorage.setItem(LS_FOUND, JSON.stringify(Array.from(storedMap.values())));
 }
 
+function currentConfig(isRunning) {
+  return {
+    running: isRunning,
+    workers: Math.max(1, Math.min(4, parseInt(document.getElementById("workers").value || "2", 10))),
+    delayMs: parseInt(document.getElementById("delayMs").value || "800", 10),
+    discord_webhook: document.getElementById("webhook").value || null,
+    targets: targets
+  };
+}
+
+function saveLocalConfig() {
+  localStorage.setItem(LS_CONFIG, JSON.stringify(currentConfig(running)));
+}
+
+function saveCloudConfig(isRunning) {
+  fetch("/api/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save_config", config: currentConfig(isRunning) })
+  }).catch(() => {});
+}
+
+function applyConfig(c) {
+  if (!c || typeof c !== "object") return;
+  if (c.workers !== undefined) document.getElementById("workers").value = c.workers;
+  if (c.delayMs !== undefined) document.getElementById("delayMs").value = c.delayMs;
+  if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
+  if (Array.isArray(c.targets) && c.targets.length) {
+    targets = c.targets.map((t, i) => ({
+      id: t.id || (i + 1),
+      mode: t.mode === "bruteforce" ? "bruteforce" : "pattern",
+      pattern: t.pattern || "CVCV",
+      length: Math.max(3, Math.min(6, parseInt(t.length || 4, 10))),
+      letters: t.letters !== false,
+      digits: Boolean(t.digits),
+      underscore: Boolean(t.underscore),
+      weight: Math.max(1, Math.min(100, parseInt(t.weight || 50, 10))),
+      offset: Math.max(0, parseInt(t.offset || 0, 10)),
+      total: Math.max(0, parseInt(t.total || 0, 10)),
+      done: Boolean(t.done)
+    }));
+  }
+}
+
 function setStatus(text, kind = "") {
   const pill = document.getElementById("statusPill");
   pill.innerHTML = `<span class="dot"></span>${text}`;
   pill.className = "pill" + (kind ? " " + kind : "");
-}
-
-function setMode(nextMode) {
-  mode = nextMode;
-  const isPat = mode === "pattern";
-  document.getElementById("tabPattern").classList.toggle("active", isPat);
-  document.getElementById("tabBrute").classList.toggle("active", !isPat);
-  document.getElementById("patternOpts").style.display = isPat ? "block" : "none";
-  document.getElementById("bruteOpts").style.display = isPat ? "none" : "grid";
-  if (typeof saveLocalConfig === "function") saveLocalConfig();
-}
-
-function pickPattern(pat) {
-  document.getElementById("pattern").value = pat;
-  saveLocalConfig();
 }
 
 function setFilter(next) {
@@ -407,8 +363,137 @@ function logLine(text, kind = "") {
   const ts = new Date().toLocaleTimeString([], { hour12: false });
   div.textContent = `[${ts}] ${text}`;
   box.appendChild(div);
-  while (box.children.length > 200) box.removeChild(box.firstChild);
+  while (box.children.length > 250) box.removeChild(box.firstChild);
   box.scrollTop = box.scrollHeight;
+}
+
+function addTarget() {
+  const nextId = targets.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+  targets.push({
+    id: nextId, mode: "pattern", pattern: "CVCVC", length: 5,
+    letters: true, digits: false, underscore: false, weight: 20, offset: 0, total: 0, done: false
+  });
+  saveLocalConfig();
+  renderTargets();
+}
+
+function removeTarget(idx) {
+  if (targets.length <= 1) return;
+  targets.splice(idx, 1);
+  saveLocalConfig();
+  renderTargets();
+}
+
+function updateTarget(idx, patch) {
+  Object.assign(targets[idx], patch);
+  if ("mode" in patch || "pattern" in patch || "length" in patch || "letters" in patch || "digits" in patch || "underscore" in patch) {
+    targets[idx].done = false;
+  }
+  saveLocalConfig();
+  renderTargets();
+}
+
+function resetAllOffsets() {
+  for (const t of targets) {
+    t.offset = 0;
+    t.done = false;
+  }
+  saveLocalConfig();
+  saveCloudConfig(running);
+  renderTargets();
+}
+
+function targetLabel(t) {
+  if (t.mode === "pattern") return t.pattern || "Pattern";
+  let chars = (t.letters ? "a-z" : "") + (t.digits ? "0-9" : "") + (t.underscore ? "_" : "");
+  return `${t.length}-char (${chars || "none"})`;
+}
+
+function renderTargets() {
+  const activeWeightSum = targets.reduce((s, t) => s + (t.done ? 0 : Math.max(1, t.weight)), 0);
+  document.getElementById("statTargets").textContent = targets.filter(t => !t.done).length + " / " + targets.length;
+
+  const list = document.getElementById("targetsList");
+  list.innerHTML = "";
+  targets.forEach((t, idx) => {
+    const share = t.done ? 0 : Math.round((Math.max(1, t.weight) / Math.max(1, activeWeightSum)) * 100);
+    const pct = t.total ? Math.min(100, (t.offset / t.total) * 100) : 0;
+
+    const card = document.createElement("div");
+    card.className = "target-card";
+
+    const top = document.createElement("div");
+    top.className = "target-top";
+
+    const modeCol = document.createElement("div");
+    modeCol.innerHTML = `<label>Mode</label>`;
+    const sel = document.createElement("select");
+    sel.innerHTML = `<option value="pattern">Pattern</option><option value="bruteforce">Brute-Force</option>`;
+    sel.value = t.mode;
+    sel.onchange = () => updateTarget(idx, { mode: sel.value });
+    modeCol.appendChild(sel);
+
+    const cfgCol = document.createElement("div");
+    if (t.mode === "pattern") {
+      cfgCol.innerHTML = `<label>Pattern (C, V, L, D, _)</label>`;
+      const inp = document.createElement("input");
+      inp.value = t.pattern;
+      inp.onchange = () => updateTarget(idx, { pattern: inp.value });
+      cfgCol.appendChild(inp);
+    } else {
+      cfgCol.innerHTML = `<label>Length (3–6) &amp; Chars</label>`;
+      const row = document.createElement("div");
+      row.style.display = "flex";
+      row.style.gap = "10px";
+      row.style.alignItems = "center";
+      const lenInp = document.createElement("input");
+      lenInp.type = "number"; lenInp.min = 3; lenInp.max = 6; lenInp.value = t.length;
+      lenInp.style.width = "70px";
+      lenInp.onchange = () => updateTarget(idx, { length: Math.max(3, Math.min(6, parseInt(lenInp.value || "4", 10))) });
+      const chks = document.createElement("div");
+      chks.className = "chk";
+      for (const [k, lbl] of [["letters", "a-z"], ["digits", "0-9"], ["underscore", "_"]]) {
+        const l = document.createElement("label");
+        const c = document.createElement("input");
+        c.type = "checkbox"; c.checked = t[k];
+        c.onchange = () => updateTarget(idx, { [k]: c.checked });
+        l.append(c, lbl);
+        chks.appendChild(l);
+      }
+      row.append(lenInp, chks);
+      cfgCol.appendChild(row);
+    }
+
+    const wCol = document.createElement("div");
+    wCol.innerHTML = `<label>Weight (${share}%)</label>`;
+    const wInp = document.createElement("input");
+    wInp.type = "number"; wInp.min = 1; wInp.max = 100; wInp.value = t.weight;
+    wInp.onchange = () => updateTarget(idx, { weight: Math.max(1, Math.min(100, parseInt(wInp.value || "50", 10))) });
+    wCol.appendChild(wInp);
+
+    const offCol = document.createElement("div");
+    offCol.innerHTML = `<label>Offset</label>`;
+    const oInp = document.createElement("input");
+    oInp.type = "number"; oInp.min = 0; oInp.value = t.offset;
+    oInp.onchange = () => updateTarget(idx, { offset: Math.max(0, parseInt(oInp.value || "0", 10)), done: false });
+    offCol.appendChild(oInp);
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "fpill";
+    delBtn.style.height = "34px";
+    delBtn.textContent = "×";
+    delBtn.disabled = targets.length <= 1;
+    delBtn.onclick = () => removeTarget(idx);
+
+    top.append(modeCol, cfgCol, wCol, offCol, delBtn);
+
+    const foot = document.createElement("div");
+    foot.className = "target-foot";
+    foot.innerHTML = `<span>${targetLabel(t)}</span><div class="mini-track"><div class="mini-fill" style="width:${pct.toFixed(1)}%"></div></div><span>${t.offset.toLocaleString()} / ${t.total ? t.total.toLocaleString() : "?"}${t.done ? " (Done)" : ""}</span>`;
+
+    card.append(top, foot);
+    list.appendChild(card);
+  });
 }
 
 function copyName(name) {
@@ -452,7 +537,6 @@ function renderFound() {
     const isAvail = item.status === "AVAILABLE";
     const card = document.createElement("div");
     card.className = "found-card";
-
     const left = document.createElement("div");
     const nameEl = document.createElement("div");
     nameEl.className = "found-name";
@@ -464,15 +548,12 @@ function renderFound() {
     left.append(nameEl, meta);
 
     const right = document.createElement("div");
-    right.style.display = "flex";
-    right.style.alignItems = "center";
-    right.style.gap = "8px";
+    right.style.display = "flex"; right.style.alignItems = "center"; right.style.gap = "8px";
     const badge = document.createElement("span");
     badge.className = "badge " + (isAvail ? "badge-ok" : "badge-taken");
     badge.textContent = isAvail ? "AVAILABLE" : "TAKEN";
     const del = document.createElement("button");
-    del.className = "fpill";
-    del.textContent = "×";
+    del.className = "fpill"; del.textContent = "×";
     del.onclick = () => removeStored(item.username.toLowerCase());
     right.append(badge, del);
 
@@ -481,24 +562,8 @@ function renderFound() {
   }
 }
 
-function resetProgress() {
-  currentOffset = 0;
-  offsetDirty = true;
-  document.getElementById("offset").value = 0;
-  localStorage.setItem(LS_OFFSET, "0");
-  document.getElementById("statOffset").textContent = "0 / 0";
-  document.getElementById("progressFill").style.width = "0%";
-  fetch("/api/state", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "reset_offset" })
-  }).catch(() => {});
-}
-
 function exportFound() {
-  const avail = Array.from(storedMap.values())
-    .filter(i => i.status === "AVAILABLE")
-    .map(i => i.username);
+  const avail = Array.from(storedMap.values()).filter(i => i.status === "AVAILABLE").map(i => i.username);
   const blob = new Blob([avail.join("\n") + "\n"], { type: "text/plain" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -513,9 +578,7 @@ async function parseJsonSafe(res) {
 
 async function recheckStored(force = false) {
   const now = Date.now();
-  const due = Array.from(storedMap.values()).filter(
-    i => force || !i.lastChecked || (now - i.lastChecked >= RECHECK_MS)
-  );
+  const due = Array.from(storedMap.values()).filter(i => force || !i.lastChecked || (now - i.lastChecked >= RECHECK_MS));
   if (!due.length) return;
   logLine(`Rechecking ${due.length} stored username(s)...`);
   for (let i = 0; i < due.length; i += 100) {
@@ -532,11 +595,7 @@ async function recheckStored(force = false) {
         break;
       }
       for (const r of data.results || []) {
-        storedMap.set(r.username.toLowerCase(), {
-          username: r.username,
-          status: r.status,
-          lastChecked: Date.now()
-        });
+        storedMap.set(r.username.toLowerCase(), { username: r.username, status: r.status, lastChecked: Date.now() });
         if (!r.available) logLine(`${r.username} is now ${r.status}`, "log-err");
       }
       saveStored();
@@ -550,25 +609,15 @@ async function recheckStored(force = false) {
 
 setInterval(() => recheckStored(false), 60 * 1000);
 
-function currentConfig(isRunning) {
-  return {
-    running: isRunning,
-    mode: mode,
-    pattern: document.getElementById("pattern").value,
-    length: parseInt(document.getElementById("length").value || "4", 10),
-    letters: document.getElementById("letters").checked,
-    digits: document.getElementById("digits").checked,
-    underscore: document.getElementById("underscore").checked,
-    discord_webhook: document.getElementById("webhook").value || null
-  };
-}
-
-function saveCloudConfig(isRunning) {
-  fetch("/api/state", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "save_config", config: currentConfig(isRunning) })
-  }).catch(() => {});
+function buildWeightedPool() {
+  const pool = [];
+  targets.forEach((t, idx) => {
+    if (!t.done) {
+      const slots = Math.max(1, Math.round(Math.max(1, t.weight) / 10));
+      for (let s = 0; s < slots; s++) pool.push(idx);
+    }
+  });
+  return pool;
 }
 
 function stopScan() {
@@ -590,40 +639,52 @@ async function startScan(skipCloudSave = false) {
   setStatus("Scanning", "live");
   if (!skipCloudSave) saveCloudConfig(true);
 
-  currentOffset = parseInt(document.getElementById("offset").value || "0", 10);
-  offsetDirty = false;
   let rlStreak = 0;
+  let cycleCount = 0;
 
   while (running) {
-    if (offsetDirty) {
-      currentOffset = parseInt(document.getElementById("offset").value || "0", 10);
-      offsetDirty = false;
+    const pool = buildWeightedPool();
+    if (!pool.length) {
+      setStatus("Completed", "live");
+      logLine("All search targets completed!", "log-ok");
+      stopScan();
+      break;
     }
+
     const workerCount = Math.max(1, Math.min(4, parseInt(document.getElementById("workers").value || "2", 10)));
-    const batchSize = 100;
-    const baseReq = {
-      mode: mode,
-      pattern: document.getElementById("pattern").value,
-      length: parseInt(document.getElementById("length").value || "4", 10),
-      letters: document.getElementById("letters").checked,
-      digits: document.getElementById("digits").checked,
-      underscore: document.getElementById("underscore").checked,
-      batch_size: batchSize,
-      discord_webhook: document.getElementById("webhook").value || null
-    };
+    const webhook = document.getElementById("webhook").value || null;
+    const assignedOffsets = new Map();
+    const tasks = [];
+
+    for (let w = 0; w < workerCount; w++) {
+      const tIdx = pool[rrCursor % pool.length];
+      rrCursor++;
+      const t = targets[tIdx];
+      const baseOff = assignedOffsets.has(tIdx) ? assignedOffsets.get(tIdx) : t.offset;
+      assignedOffsets.set(tIdx, baseOff + 100);
+      tasks.push({ tIdx, reqOffset: baseOff, target: t });
+    }
 
     try {
-      const promises = [];
-      for (let w = 0; w < workerCount; w++) {
-        promises.push(
+      const responses = await Promise.all(
+        tasks.map(({ tIdx, reqOffset, target }) =>
           fetch("/api/scan-batch", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...baseReq, offset: currentOffset + w * batchSize })
-          }).then(async res => ({ res, data: await parseJsonSafe(res) }))
-        );
-      }
-      const responses = await Promise.all(promises);
+            body: JSON.stringify({
+              mode: target.mode,
+              pattern: target.pattern,
+              length: target.length,
+              letters: target.letters,
+              digits: target.digits,
+              underscore: target.underscore,
+              offset: reqOffset,
+              batch_size: 100,
+              discord_webhook: webhook
+            })
+          }).then(async res => ({ tIdx, target, res, data: await parseJsonSafe(res) }))
+        )
+      );
 
       const errResp = responses.find(r => !r.res.ok);
       if (errResp) {
@@ -645,24 +706,17 @@ async function startScan(skipCloudSave = false) {
       rlStreak = 0;
       setStatus("Scanning", "live");
 
-      let maxNextOffset = currentOffset;
-      let totalCount = 0;
-      let allDone = false;
       const showTaken = document.getElementById("showTaken").checked;
+      for (const { target, data } of responses) {
+        target.total = data.total || target.total;
+        target.offset = Math.max(target.offset, data.next_offset || 0);
+        if (data.done) target.done = true;
 
-      for (const { data } of responses) {
-        totalCount = Math.max(totalCount, data.total || 0);
-        maxNextOffset = Math.max(maxNextOffset, data.next_offset || 0);
-        if (data.done) allDone = true;
-
+        const lbl = targetLabel(target);
         for (const item of data.results || []) {
-          if (item.status === "AVAILABLE") {
-            logLine(`${item.username} -> AVAILABLE`, "log-ok");
-          } else if (!item.status.startsWith("TAKEN")) {
-            logLine(`${item.username} -> ${item.status}`, "log-warn");
-          } else if (showTaken) {
-            logLine(`${item.username} -> ${item.status}`);
-          }
+          if (item.status === "AVAILABLE") logLine(`[${lbl}] ${item.username} -> AVAILABLE`, "log-ok");
+          else if (!item.status.startsWith("TAKEN")) logLine(`[${lbl}] ${item.username} -> ${item.status}`, "log-warn");
+          else if (showTaken) logLine(`[${lbl}] ${item.username} -> ${item.status}`);
         }
         for (const name of data.available || []) {
           const key = name.toLowerCase();
@@ -674,21 +728,11 @@ async function startScan(skipCloudSave = false) {
         }
       }
 
-      if (!offsetDirty) {
-        currentOffset = maxNextOffset;
-        document.getElementById("offset").value = currentOffset;
-      }
-      document.getElementById("statOffset").textContent = `${currentOffset} / ${totalCount}`;
-      const pct = totalCount ? Math.min(100, (currentOffset / totalCount) * 100) : 0;
-      document.getElementById("progressFill").style.width = pct.toFixed(1) + "%";
-      localStorage.setItem(LS_OFFSET, String(currentOffset));
+      saveLocalConfig();
+      renderTargets();
+      cycleCount++;
+      if (cycleCount % 5 === 0) saveCloudConfig(true);
 
-      if (allDone) {
-        setStatus("Completed", "live");
-        logLine("Scan complete!", "log-ok");
-        stopScan();
-        break;
-      }
       const delayMs = parseInt(document.getElementById("delayMs").value || "800", 10);
       if (delayMs > 0) await new Promise(r => setTimeout(r, delayMs));
     } catch (err) {
@@ -710,15 +754,10 @@ async function startScan(skipCloudSave = false) {
         cloudEnabled = true;
         pill.innerHTML = '<span class="dot"></span>Storage: Cloud';
         pill.className = "pill live";
-        if (typeof data.offset === "number") {
-          currentOffset = data.offset;
-          document.getElementById("offset").value = data.offset;
-          localStorage.setItem(LS_OFFSET, String(data.offset));
-          document.getElementById("statOffset").textContent = String(data.offset);
-        }
         if (data.config && typeof data.config === "object" && Object.keys(data.config).length > 0) {
           applyConfig(data.config);
           saveLocalConfig();
+          renderTargets();
           cloudRunning = Boolean(data.config.running);
           localStorage.setItem(LS_RUNNING, cloudRunning ? "1" : "0");
         }
