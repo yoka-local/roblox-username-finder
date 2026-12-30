@@ -232,6 +232,22 @@ async def run_recheck_found(body: dict) -> dict:
     return {"results": results, "rate_limited": rate_limited, "retry_after": retry_after}
 
 
+def _split_patterns(pattern_str: str) -> list[str]:
+    parts = [p.strip() for p in pattern_str.split(",") if p.strip()]
+    if not parts:
+        raise ValueError("Pattern cannot be empty.")
+    return parts
+
+
+def _count_multi_pattern(pattern_str: str) -> int:
+    return sum(count_pattern(p) for p in _split_patterns(pattern_str))
+
+
+def _gen_multi_pattern(pattern_str: str):
+    for p in _split_patterns(pattern_str):
+        yield from gen_pattern(p)
+
+
 async def run_scan_batch(body: dict) -> dict:
     mode = body.get("mode", "pattern")
     pattern = str(body.get("pattern", "CVCV"))
@@ -245,9 +261,9 @@ async def run_scan_batch(body: dict) -> dict:
 
     try:
         if mode == "pattern":
-            total = count_pattern(pattern)
+            total = _count_multi_pattern(pattern)
             candidates = list(
-                itertools.islice(gen_pattern(pattern), offset, offset + batch_size)
+                itertools.islice(_gen_multi_pattern(pattern), offset, offset + batch_size)
             )
         elif mode == "bruteforce":
             total = count_bruteforce(length, letters, digits, underscore)

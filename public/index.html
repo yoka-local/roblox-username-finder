@@ -190,14 +190,15 @@
       </div>
 
       <div id="patternOpts">
-        <label>Pattern (C = consonant, V = vowel, L = letter, D = digit, _ = underscore)</label>
-        <input id="pattern" value="CVCV" />
+        <label>Pattern(s) — comma-separated for multi-search (C = consonant, V = vowel, L = letter, D = digit, _ = underscore)</label>
+        <input id="pattern" value="CVCV" placeholder="e.g. CVCV, L_LL, LL_L" />
         <div class="chips">
           <button class="chip" onclick="pickPattern('CVCV')">CVCV</button>
           <button class="chip" onclick="pickPattern('CVCVC')">CVCVC</button>
           <button class="chip" onclick="pickPattern('CVCCV')">CVCCV</button>
           <button class="chip" onclick="pickPattern('L_LL')">L_LL</button>
           <button class="chip" onclick="pickPattern('LL_L')">LL_L</button>
+          <button class="chip" onclick="pickPattern('CVCV, L_LL, LL_L')">Multi: CVCV+L_LL+LL_L</button>
           <button class="chip" onclick="pickPattern('LLDD')">LLDD</button>
           <button class="chip" onclick="pickPattern('CVCVDD')">CVCVDD</button>
         </div>
@@ -224,13 +225,17 @@
           <input id="offset" type="number" value="0" min="0" />
         </div>
         <div>
+          <label>Parallel Workers (Multi-Search: 1–4)</label>
+          <input id="workers" type="number" value="2" min="1" max="4" />
+        </div>
+        <div>
           <label>Delay Between Batches (ms)</label>
           <input id="delayMs" type="number" value="800" min="0" />
         </div>
-        <div>
-          <label>Discord Webhook URL (optional)</label>
-          <input id="webhook" placeholder="https://discord.com/api/webhooks/..." />
-        </div>
+      </div>
+      <div style="margin-top: 12px;">
+        <label>Discord Webhook URL (optional)</label>
+        <input id="webhook" placeholder="https://discord.com/api/webhooks/..." />
       </div>
 
       <div class="actions">
@@ -268,7 +273,12 @@
       <div class="card">
         <div class="panel-head">
           <label style="margin:0;">Live Scan Log</label>
-          <button class="fpill" onclick="document.getElementById('logBox').innerHTML=''">Clear</button>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="margin:0; display:flex; gap:5px; align-items:center; font-size:11px; cursor:pointer;">
+              <input type="checkbox" id="showTaken" checked style="width:auto;" /> Show Taken
+            </label>
+            <button class="fpill" onclick="document.getElementById('logBox').innerHTML=''">Clear</button>
+          </div>
         </div>
         <div id="logBox" class="log-list"></div>
       </div>
@@ -323,12 +333,14 @@ function applyConfig(c) {
   if (typeof c.digits === "boolean") document.getElementById("digits").checked = c.digits;
   if (typeof c.underscore === "boolean") document.getElementById("underscore").checked = c.underscore;
   if (c.delayMs !== undefined) document.getElementById("delayMs").value = c.delayMs;
+  if (c.workers !== undefined) document.getElementById("workers").value = c.workers;
   if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
 }
 
 function saveLocalConfig() {
   const cfg = currentConfig(running);
   cfg.delayMs = parseInt(document.getElementById("delayMs").value || "800", 10);
+  cfg.workers = Math.max(1, Math.min(4, parseInt(document.getElementById("workers").value || "2", 10)));
   localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
 }
 
@@ -337,7 +349,7 @@ try {
   if (rawCfg) applyConfig(JSON.parse(rawCfg));
 } catch (_) {}
 
-for (const id of ["pattern", "length", "letters", "digits", "underscore", "delayMs", "webhook"]) {
+for (const id of ["pattern", "length", "letters", "digits", "underscore", "workers", "delayMs", "webhook"]) {
   document.getElementById(id).addEventListener("change", saveLocalConfig);
 }
 
@@ -587,32 +599,43 @@ async function startScan(skipCloudSave = false) {
       currentOffset = parseInt(document.getElementById("offset").value || "0", 10);
       offsetDirty = false;
     }
-    const body = {
+    const workerCount = Math.max(1, Math.min(4, parseInt(document.getElementById("workers").value || "2", 10)));
+    const batchSize = 100;
+    const baseReq = {
       mode: mode,
       pattern: document.getElementById("pattern").value,
       length: parseInt(document.getElementById("length").value || "4", 10),
       letters: document.getElementById("letters").checked,
       digits: document.getElementById("digits").checked,
       underscore: document.getElementById("underscore").checked,
-      offset: currentOffset,
-      batch_size: 100,
+      batch_size: batchSize,
       discord_webhook: document.getElementById("webhook").value || null
     };
+
     try {
-      const res = await fetch("/api/scan-batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-      const data = await parseJsonSafe(res);
-      if (!res.ok) {
-        logLine(`ERROR (${res.status}): ${data.detail || res.statusText}`, "log-err");
+      const promises = [];
+      for (let w = 0; w < workerCount; w++) {
+        promises.push(
+          fetch("/api/scan-batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...baseReq, offset: currentOffset + w * batchSize })
+          }).then(async res => ({ res, data: await parseJsonSafe(res) }))
+        );
+      }
+      const responses = await Promise.all(promises);
+
+      const errResp = responses.find(r => !r.res.ok);
+      if (errResp) {
+        logLine(`ERROR (${errResp.res.status}): ${errResp.data.detail || errResp.res.statusText}`, "log-err");
         stopScan();
         break;
       }
-      if (data.rate_limited) {
+
+      const anyRl = responses.find(r => r.data.rate_limited);
+      if (anyRl) {
         rlStreak = Math.min(4, rlStreak + 1);
-        const baseWait = Math.max(2000, (data.retry_after || 3) * 1000);
+        const baseWait = Math.max(2000, (anyRl.data.retry_after || 3) * 1000);
         const waitMs = Math.min(24000, baseWait * Math.pow(1.6, rlStreak - 1));
         setStatus("Rate Limited", "warn");
         logLine(`429 Rate limited, waiting ${(waitMs / 1000).toFixed(1)}s...`, "log-warn");
@@ -621,37 +644,52 @@ async function startScan(skipCloudSave = false) {
       }
       rlStreak = 0;
       setStatus("Scanning", "live");
+
+      let maxNextOffset = currentOffset;
+      let totalCount = 0;
+      let allDone = false;
+      const showTaken = document.getElementById("showTaken").checked;
+
+      for (const { data } of responses) {
+        totalCount = Math.max(totalCount, data.total || 0);
+        maxNextOffset = Math.max(maxNextOffset, data.next_offset || 0);
+        if (data.done) allDone = true;
+
+        for (const item of data.results || []) {
+          if (item.status === "AVAILABLE") {
+            logLine(`${item.username} -> AVAILABLE`, "log-ok");
+          } else if (!item.status.startsWith("TAKEN")) {
+            logLine(`${item.username} -> ${item.status}`, "log-warn");
+          } else if (showTaken) {
+            logLine(`${item.username} -> ${item.status}`);
+          }
+        }
+        for (const name of data.available || []) {
+          const key = name.toLowerCase();
+          if (!storedMap.has(key) || storedMap.get(key).status !== "AVAILABLE") {
+            storedMap.set(key, { username: name, status: "AVAILABLE", lastChecked: Date.now() });
+            saveStored();
+            renderFound();
+          }
+        }
+      }
+
       if (!offsetDirty) {
-        currentOffset = data.next_offset;
+        currentOffset = maxNextOffset;
         document.getElementById("offset").value = currentOffset;
       }
-      document.getElementById("statOffset").textContent = `${currentOffset} / ${data.total}`;
-      const pct = data.total ? Math.min(100, (currentOffset / data.total) * 100) : 0;
+      document.getElementById("statOffset").textContent = `${currentOffset} / ${totalCount}`;
+      const pct = totalCount ? Math.min(100, (currentOffset / totalCount) * 100) : 0;
       document.getElementById("progressFill").style.width = pct.toFixed(1) + "%";
       localStorage.setItem(LS_OFFSET, String(currentOffset));
 
-      for (const item of data.results || []) {
-        if (item.status === "AVAILABLE") logLine(`${item.username} -> AVAILABLE`, "log-ok");
-        else if (!item.status.startsWith("TAKEN")) logLine(`${item.username} -> ${item.status}`, "log-warn");
-      }
-      if (data.results && data.results.length) {
-        logLine(`Batch checked ${data.results.length} (${currentOffset}/${data.total})`);
-      }
-      for (const name of data.available || []) {
-        const key = name.toLowerCase();
-        if (!storedMap.has(key) || storedMap.get(key).status !== "AVAILABLE") {
-          storedMap.set(key, { username: name, status: "AVAILABLE", lastChecked: Date.now() });
-          saveStored();
-          renderFound();
-        }
-      }
-      if (data.done) {
+      if (allDone) {
         setStatus("Completed", "live");
         logLine("Scan complete!", "log-ok");
         stopScan();
         break;
       }
-      const delayMs = parseInt(document.getElementById("delayMs").value || "350", 10);
+      const delayMs = parseInt(document.getElementById("delayMs").value || "800", 10);
       if (delayMs > 0) await new Promise(r => setTimeout(r, delayMs));
     } catch (err) {
       logLine("Network error: " + err.message, "log-err");
