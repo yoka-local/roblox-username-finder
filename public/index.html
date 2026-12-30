@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox Rare Username Finder</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131822;
+      --surface-2: #0e121a;
+      --border: #232b3b;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --green-bg: rgba(46, 160, 67, 0.14);
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.14);
+      --amber: #d29922;
+      --amber-bg: rgba(210, 153, 34, 0.14);
+      --blue: #388bfd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #141b29 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 24px 16px 40px;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.live { color: #3fb950; border-color: rgba(63, 185, 80, 0.35); background: var(--green-bg); }
+    .pill.warn { color: var(--amber); border-color: rgba(210, 153, 34, 0.35); background: var(--amber-bg); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+    input, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 14px;
+      outline: none; transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: var(--blue); }
+    .chk { display: flex; gap: 14px; align-items: center; min-height: 38px; font-size: 13px; }
+    .chk label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--text); cursor: pointer; }
+    .chk input { width: auto; accent-color: var(--blue); }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    button {
+      border: 1px solid transparent; border-radius: 8px; padding: 9px 15px;
+      font-size: 13px; font-weight: 600; cursor: pointer; color: #fff;
+      background: var(--blue); transition: opacity 0.15s, transform 0.05s;
+    }
+    button:active { transform: translateY(1px); }
+    button.start { background: var(--green); }
+    button.stop { background: #da3633; }
+    button.sec { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 720px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .progress-track { height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 12px; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), #3fb950); transition: width 0.25s ease; }
+    .split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .log-list {
+      height: 340px; overflow-y: auto; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5;
+    }
+    .log-item { padding: 2px 4px; border-radius: 4px; }
+    .log-ok { color: #3fb950; background: var(--green-bg); }
+    .log-warn { color: var(--amber); }
+    .log-err { color: var(--red); }
+    .found-list {
+      height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    }
+    .found-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px;
+    }
+    .found-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .found-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .badge-ok { color: #3fb950; background: var(--green-bg); }
+    .badge-taken { color: var(--red); background: var(--red-bg); }
+    .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 40px 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card header">
+      <div>
+        <h1>Roblox Rare Username Finder</h1>
+        <div class="sub">2-stage batch scanner with 60-minute availability recheck &amp; Discord alerts.</div>
+      </div>
+      <span id="statusPill" class="pill">Idle</span>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label>Mode</label>
+          <select id="mode" onchange="toggleMode()">
+            <option value="pattern">Pattern Brute-Force</option>
+            <option value="bruteforce">Raw Brute-Force (3–6 chars)</option>
+          </select>
+        </div>
+        <div id="presetBox">
+          <label>Pattern Preset</label>
+          <select id="preset" onchange="document.getElementById('pattern').value = this.value">
+            <option value="CVCV">CVCV (4-letter pronounceable)</option>
+            <option value="CVCVC">CVCVC (5-letter pronounceable)</option>
+            <option value="CVCCV">CVCCV (5-letter pronounceable)</option>
+            <option value="L_LL">L_LL (4-char underscore)</option>
+            <option value="LL_L">LL_L (4-char underscore)</option>
+            <option value="LLDD">LLDD (2 letters + 2 digits)</option>
+            <option value="CVCVDD">CVCVDD (word + 2 digits)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="patternOpts" class="grid" style="margin-top: 12px;">
+        <div>
+          <label>Pattern (C=consonant, V=vowel, L=letter, D=digit, _=underscore)</label>
+          <input id="pattern" value="CVCV" />
+        </div>
+        <div>
+          <label>Start Offset (auto-saved)</label>
+          <input id="offset" type="number" value="0" min="0" />
+        </div>
+      </div>
+
+      <div id="bruteOpts" class="grid" style="margin-top: 12px; display: none;">
+        <div>
+          <label>Length (3–6)</label>
+          <input id="length" type="number" value="4" min="3" max="6" />
+        </div>
+        <div>
+          <label>Characters</label>
+          <div class="chk">
+            <label><input type="checkbox" id="letters" checked /> a-z</label>
+            <label><input type="checkbox" id="digits" /> 0-9</label>
+            <label><input type="checkbox" id="underscore" /> _</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top: 12px;">
+        <div>
+          <label>Discord Webhook URL (optional)</label>
+          <input id="webhook" placeholder="https://discord.com/api/webhooks/..." />
+        </div>
+        <div>
+          <label>Delay Between Batches (ms)</label>
+          <input id="delayMs" type="number" value="350" min="0" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="startBtn" class="start" onclick="startScan()">Start Scan</button>
+        <button id="stopBtn" class="stop" onclick="stopScan()" disabled>Stop</button>
+        <button class="sec" onclick="recheckStored(true)">Recheck Found Now</button>
+        <button class="sec" onclick="resetProgress()">Reset Offset</button>
+        <button class="sec" onclick="exportFound()">Download .txt</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Progress</div>
+          <div class="stat-val" id="statOffset">0 / 0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Available</div>
+          <div class="stat-val" id="statAvail" style="color: #3fb950;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Total Stored</div>
+          <div class="stat-val" id="statTotalStored">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Next 60m Recheck</div>
+          <div class="stat-val" id="statRecheck" style="font-size: 15px;">—</div>
+        </div>
+      </div>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+    </div>
+
+    <div class="split">
+      <div class="card">
+        <div class="panel-head">
+          <label style="margin:0;">Live Scan Log</label>
+          <span class="sub" style="margin:0;">Last 200 events</span>
+        </div>
+        <div id="logBox" class="log-list"></div>
+      </div>
+      <div class="card">
+        <div class="panel-head">
+          <label style="margin:0;">Stored Usernames (Click to Copy)</label>
+          <span class="sub" style="margin:0;">Auto-rechecks every 60m</span>
+        </div>
+        <div id="foundBox" class="found-list"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+let running = false;
+const LS_FOUND_V1 = "rblx_found_v1";
+const LS_FOUND = "rblx_found_v2";
+const LS_OFFSET = "rblx_offset_v1";
+const RECHECK_MS = 60 * 60 * 1000;
+
+let storedMap = new Map();
+const rawV2 = localStorage.getItem(LS_FOUND);
+if (rawV2) {
+  for (const item of JSON.parse(rawV2)) {
+    storedMap.set(item.username.toLowerCase(), item);
+  }
+} else {
+  const rawV1 = JSON.parse(localStorage.getItem(LS_FOUND_V1) || "[]");
+  for (const name of rawV1) {
+    storedMap.set(name.toLowerCase(), { username: name, status: "AVAILABLE", lastChecked: Date.now() });
+  }
+  if (rawV1.length) saveStored();
+}
+renderFound();
+const savedOffset = localStorage.getItem(LS_OFFSET);
+if (savedOffset) document.getElementById("offset").value = savedOffset;
+
+function saveStored() {
+  localStorage.setItem(LS_FOUND, JSON.stringify(Array.from(storedMap.values())));
+}
+
+function setStatus(text, kind = "") {
+  const pill = document.getElementById("statusPill");
+  pill.textContent = text;
+  pill.className = "pill" + (kind ? " " + kind : "");
+}
+
+function toggleMode() {
+  const isPat = document.getElementById("mode").value === "pattern";
+  document.getElementById("presetBox").style.display = isPat ? "block" : "none";
+  document.getElementById("patternOpts").style.display = isPat ? "grid" : "none";
+  document.getElementById("bruteOpts").style.display = isPat ? "none" : "grid";
+}
+
+function logLine(text, kind = "") {
+  const box = document.getElementById("logBox");
+  const div = document.createElement("div");
+  div.className = "log-item" + (kind ? " " + kind : "");
+  div.textContent = text;
+  box.appendChild(div);
+  while (box.children.length > 200) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function copyName(name) {
+  navigator.clipboard?.writeText(name);
+  logLine(`Copied "${name}" to clipboard`, "log-ok");
+}
+
+function removeStored(key) {
+  storedMap.delete(key);
+  saveStored();
+  renderFound();
+}
+
+function renderFound() {
+  const items = Array.from(storedMap.values());
+  const availCount = items.filter(i => i.status === "AVAILABLE").length;
+  document.getElementById("statAvail").textContent = availCount;
+  document.getElementById("statTotalStored").textContent = items.length;
+
+  const box = document.getElementById("foundBox");
+  box.innerHTML = "";
+  if (!items.length) {
+    box.innerHTML = '<div class="empty">No usernames found yet. Start a scan to discover available names.</div>';
+    return;
+  }
+  for (const item of items) {
+    const isAvail = item.status === "AVAILABLE";
+    const card = document.createElement("div");
+    card.className = "found-card";
+    const left = document.createElement("div");
+    const nameEl = document.createElement("div");
+    nameEl.className = "found-name";
+    nameEl.textContent = item.username;
+    nameEl.onclick = () => copyName(item.username);
+    const meta = document.createElement("div");
+    meta.className = "found-meta";
+    meta.textContent = "Checked " + (item.lastChecked ? new Date(item.lastChecked).toLocaleTimeString() : "—");
+    left.append(nameEl, meta);
+
+    const right = document.createElement("div");
+    right.style.display = "flex";
+    right.style.alignItems = "center";
+    right.style.gap = "8px";
+    const badge = document.createElement("span");
+    badge.className = "badge " + (isAvail ? "badge-ok" : "badge-taken");
+    badge.textContent = isAvail ? "AVAILABLE" : "TAKEN";
+    const del = document.createElement("button");
+    del.className = "sec";
+    del.style.padding = "4px 8px";
+    del.style.fontSize = "11px";
+    del.textContent = "×";
+    del.onclick = () => removeStored(item.username.toLowerCase());
+    right.append(badge, del);
+
+    card.append(left, right);
+    box.appendChild(card);
+  }
+}
+
+function resetProgress() {
+  document.getElementById("offset").value = 0;
+  localStorage.setItem(LS_OFFSET, "0");
+  document.getElementById("statOffset").textContent = "0 / 0";
+  document.getElementById("progressFill").style.width = "0%";
+}
+
+function exportFound() {
+  const avail = Array.from(storedMap.values())
+    .filter(i => i.status === "AVAILABLE")
+    .map(i => i.username);
+  const blob = new Blob([avail.join("\n") + "\n"], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "available_usernames.txt";
+  a.click();
+}
+
+async function recheckStored(force = false) {
+  const now = Date.now();
+  const due = Array.from(storedMap.values()).filter(
+    i => force || !i.lastChecked || (now - i.lastChecked >= RECHECK_MS)
+  );
+  if (!due.length) return;
+  logLine(`[Recheck] Checking ${due.length} stored username(s)...`);
+  for (let i = 0; i < due.length; i += 100) {
+    const chunk = due.slice(i, i + 100).map(x => x.username);
+    try {
+      const res = await fetch("/api/recheck-found", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usernames: chunk })
+      });
+      const data = await res.json();
+      if (data.rate_limited) {
+        logLine("[Recheck] Rate limited, will retry next cycle.", "log-warn");
+        break;
+      }
+      for (const r of data.results || []) {
+        storedMap.set(r.username.toLowerCase(), {
+          username: r.username,
+          status: r.status,
+          lastChecked: Date.now()
+        });
+        if (!r.available) logLine(`[Recheck] ${r.username} is now ${r.status}`, "log-err");
+      }
+      saveStored();
+      renderFound();
+    } catch (err) {
+      logLine("[Recheck] Error: " + err.message, "log-err");
+    }
+  }
+  document.getElementById("statRecheck").textContent = new Date(Date.now() + RECHECK_MS).toLocaleTimeString();
+}
+
+setInterval(() => recheckStored(false), 60 * 1000);
+if (storedMap.size > 0) {
+  recheckStored(false);
+  document.getElementById("statRecheck").textContent = new Date(Date.now() + RECHECK_MS).toLocaleTimeString();
+}
+
+function stopScan() {
+  running = false;
+  document.getElementById("startBtn").disabled = false;
+  document.getElementById("stopBtn").disabled = true;
+  setStatus("Stopped");
+}
+
+async function startScan() {
+  running = true;
+  document.getElementById("startBtn").disabled = true;
+  document.getElementById("stopBtn").disabled = false;
+  setStatus("Scanning", "live");
+
+  let offset = parseInt(document.getElementById("offset").value || "0", 10);
+  while (running) {
+    const body = {
+      mode: document.getElementById("mode").value,
+      pattern: document.getElementById("pattern").value,
+      length: parseInt(document.getElementById("length").value || "4", 10),
+      letters: document.getElementById("letters").checked,
+      digits: document.getElementById("digits").checked,
+      underscore: document.getElementById("underscore").checked,
+      offset: offset,
+      batch_size: 100,
+      discord_webhook: document.getElementById("webhook").value || null
+    };
+    try {
+      const res = await fetch("/api/scan-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        logLine("ERROR: " + (data.detail || res.statusText), "log-err");
+        stopScan();
+        break;
+      }
+      if (data.rate_limited) {
+        const waitMs = Math.max(2000, (data.retry_after || 3) * 1000);
+        setStatus("Rate Limited", "warn");
+        logLine(`[429] Rate limited, waiting ${(waitMs/1000).toFixed(1)}s...`, "log-warn");
+        await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+      setStatus("Scanning", "live");
+      offset = data.next_offset;
+      document.getElementById("offset").value = offset;
+      document.getElementById("statOffset").textContent = `${offset} / ${data.total}`;
+      const pct = data.total ? Math.min(100, (offset / data.total) * 100) : 0;
+      document.getElementById("progressFill").style.width = pct.toFixed(1) + "%";
+      localStorage.setItem(LS_OFFSET, String(offset));
+
+      for (const item of data.results) {
+        if (item.status === "AVAILABLE") logLine(`${item.username} -> AVAILABLE`, "log-ok");
+        else if (!item.status.startsWith("TAKEN")) logLine(`${item.username} -> ${item.status}`, "log-warn");
+      }
+      if (data.results.length) {
+        logLine(`[Batch] Checked ${data.results.length} names (${offset}/${data.total})`);
+      }
+      for (const name of data.available) {
+        const key = name.toLowerCase();
+        if (!storedMap.has(key) || storedMap.get(key).status !== "AVAILABLE") {
+          storedMap.set(key, { username: name, status: "AVAILABLE", lastChecked: Date.now() });
+          saveStored();
+          renderFound();
+        }
+      }
+      if (data.done) {
+        setStatus("Completed", "live");
+        logLine("Scan complete!", "log-ok");
+        stopScan();
+        break;
+      }
+      const delayMs = parseInt(document.getElementById("delayMs").value || "350", 10);
+      if (delayMs > 0) await new Promise(r => setTimeout(r, delayMs));
+    } catch (err) {
+      logLine("Network error: " + err.message, "log-err");
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+</script>
+</body>
+</html>
