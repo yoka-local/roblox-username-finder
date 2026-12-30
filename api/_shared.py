@@ -1,6 +1,9 @@
 import asyncio
 import itertools
+import json
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -24,6 +27,86 @@ class ApiError(Exception):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+
+
+def _upstash_creds() -> tuple[str, str]:
+    url = (os.environ.get("UPSTASH_REDIS_REST_URL") or os.environ.get("KV_REST_API_URL") or "").rstrip("/")
+    token = os.environ.get("UPSTASH_REDIS_REST_TOKEN") or os.environ.get("KV_REST_API_TOKEN") or ""
+    return url, token
+
+
+async def _redis_cmd(session: aiohttp.ClientSession, *args) -> object:
+    url, token = _upstash_creds()
+    if not url or not token:
+        return None
+    async with session.post(
+        url,
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json=list(args),
+    ) as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json()
+        return data.get("result")
+
+
+async def load_cloud_state() -> dict:
+    url, token = _upstash_creds()
+    if not url or not token:
+        return {"enabled": False, "offset": 0, "stored": []}
+    timeout = aiohttp.ClientTimeout(total=5.0)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        raw_offset, raw_stored = await asyncio.gather(
+            _redis_cmd(session, "GET", "rblx:offset"),
+            _redis_cmd(session, "GET", "rblx:stored"),
+        )
+    offset = int(raw_offset) if raw_offset and str(raw_offset).isdigit() else 0
+    try:
+        stored = json.loads(raw_stored) if raw_stored else []
+    except Exception:
+        stored = []
+    return {"enabled": True, "offset": offset, "stored": stored}
+
+
+async def save_cloud_offset(offset: int) -> None:
+    url, token = _upstash_creds()
+    if not url or not token:
+        return
+    timeout = aiohttp.ClientTimeout(total=5.0)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        await _redis_cmd(session, "SET", "rblx:offset", str(offset))
+
+
+async def upsert_cloud_stored(updates: list[dict]) -> None:
+    url, token = _upstash_creds()
+    if not url or not token or not updates:
+        return
+    timeout = aiohttp.ClientTimeout(total=5.0)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        raw_stored = await _redis_cmd(session, "GET", "rblx:stored")
+        try:
+            current = json.loads(raw_stored) if raw_stored else []
+        except Exception:
+            current = []
+        by_key = {item["username"].lower(): item for item in current if "username" in item}
+        for u in updates:
+            by_key[u["username"].lower()] = u
+        await _redis_cmd(session, "SET", "rblx:stored", json.dumps(list(by_key.values())))
+
+
+async def delete_cloud_stored(username: str) -> None:
+    url, token = _upstash_creds()
+    if not url or not token:
+        return
+    timeout = aiohttp.ClientTimeout(total=5.0)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        raw_stored = await _redis_cmd(session, "GET", "rblx:stored")
+        try:
+            current = json.loads(raw_stored) if raw_stored else []
+        except Exception:
+            current = []
+        filtered = [i for i in current if i.get("username", "").lower() != username.lower()]
+        await _redis_cmd(session, "SET", "rblx:stored", json.dumps(filtered))
 
 
 async def _validate_candidate(
@@ -122,6 +205,15 @@ async def run_recheck_found(body: dict) -> dict:
                 results.append(
                     {"username": name, "status": status, "available": status == "AVAILABLE"}
                 )
+
+    now_ms = int(time.time() * 1000)
+    if results and not rate_limited:
+        await upsert_cloud_stored(
+            [
+                {"username": str(r["username"]), "status": str(r["status"]), "lastChecked": now_ms}
+                for r in results
+            ]
+        )
 
     return {"results": results, "rate_limited": rate_limited, "retry_after": retry_after}
 
@@ -225,6 +317,14 @@ async def run_scan_batch(body: dict) -> dict:
             await _notify_discord(session, discord_webhook, available)
 
     next_offset = offset if rate_limited else offset + len(candidates)
+    if not rate_limited:
+        now_ms = int(time.time() * 1000)
+        await asyncio.gather(
+            save_cloud_offset(next_offset),
+            upsert_cloud_stored(
+                [{"username": name, "status": "AVAILABLE", "lastChecked": now_ms} for name in available]
+            ),
+        )
     return {
         "done": (not rate_limited) and (next_offset >= total or len(candidates) < batch_size),
         "offset": offset,

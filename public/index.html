@@ -111,7 +111,10 @@
         <h1>Roblox Rare Username Finder</h1>
         <div class="sub">2-stage batch scanner with 60-minute availability recheck &amp; Discord alerts.</div>
       </div>
-      <span id="statusPill" class="pill">Idle</span>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span id="storagePill" class="pill">Storage: Local</span>
+        <span id="statusPill" class="pill">Idle</span>
+      </div>
     </div>
 
     <div class="card">
@@ -280,9 +283,17 @@ function copyName(name) {
 }
 
 function removeStored(key) {
+  const item = storedMap.get(key);
   storedMap.delete(key);
   saveStored();
   renderFound();
+  if (item) {
+    fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete_stored", username: item.username })
+    }).catch(() => {});
+  }
 }
 
 function renderFound() {
@@ -336,6 +347,11 @@ function resetProgress() {
   localStorage.setItem(LS_OFFSET, "0");
   document.getElementById("statOffset").textContent = "0 / 0";
   document.getElementById("progressFill").style.width = "0%";
+  fetch("/api/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "reset_offset" })
+  }).catch(() => {});
 }
 
 function exportFound() {
@@ -391,6 +407,33 @@ if (storedMap.size > 0) {
   recheckStored(false);
   document.getElementById("statRecheck").textContent = new Date(Date.now() + RECHECK_MS).toLocaleTimeString();
 }
+
+(async function syncCloudState() {
+  try {
+    const res = await fetch("/api/state");
+    if (!res.ok) return;
+    const data = await res.json();
+    const pill = document.getElementById("storagePill");
+    if (data.enabled) {
+      pill.textContent = "Storage: Cloud";
+      pill.className = "pill live";
+      if (typeof data.offset === "number") {
+        document.getElementById("offset").value = data.offset;
+        localStorage.setItem(LS_OFFSET, String(data.offset));
+        document.getElementById("statOffset").textContent = String(data.offset);
+      }
+      if (Array.isArray(data.stored)) {
+        storedMap.clear();
+        for (const item of data.stored) {
+          if (item && item.username) storedMap.set(item.username.toLowerCase(), item);
+        }
+        saveStored();
+        renderFound();
+        if (storedMap.size > 0) recheckStored(false);
+      }
+    }
+  } catch (_) {}
+})();
 
 function stopScan() {
   running = false;
