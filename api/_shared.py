@@ -5,8 +5,6 @@ from pathlib import Path
 from typing import Optional
 
 import aiohttp
-from fastapi import HTTPException
-from pydantic import BaseModel, Field
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -21,20 +19,11 @@ from generator import (  # noqa: E402
 )
 
 
-class RecheckRequest(BaseModel):
-    usernames: list[str] = Field(default_factory=list, max_length=100)
-
-
-class ScanBatchRequest(BaseModel):
-    mode: str = Field(default="pattern", pattern="^(pattern|bruteforce)$")
-    pattern: str = "CVCV"
-    length: int = Field(default=4, ge=3, le=6)
-    letters: bool = True
-    digits: bool = False
-    underscore: bool = False
-    offset: int = Field(default=0, ge=0)
-    batch_size: int = Field(default=100, ge=1, le=100)
-    discord_webhook: Optional[str] = None
+class ApiError(Exception):
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
 
 
 async def _validate_candidate(
@@ -86,8 +75,9 @@ async def _notify_discord(
         pass
 
 
-async def run_recheck_found(req: RecheckRequest) -> dict:
-    candidates = [u.strip() for u in req.usernames if u and u.strip()][:100]
+async def run_recheck_found(body: dict) -> dict:
+    raw = body.get("usernames") or []
+    candidates = [str(u).strip() for u in raw if str(u).strip()][:100]
     if not candidates:
         return {"results": [], "rate_limited": False, "retry_after": 0.0}
 
@@ -106,7 +96,7 @@ async def run_recheck_found(req: RecheckRequest) -> dict:
                 retry_after = float(ra) if ra and ra.isdigit() else 3.0
                 return {"results": [], "rate_limited": True, "retry_after": retry_after}
             if resp.status != 200:
-                raise HTTPException(status_code=502, detail=f"Roblox batch API returned {resp.status}")
+                raise ApiError(502, f"Roblox batch API returned {resp.status}")
             data = await resp.json()
             for item in data.get("data", []):
                 req_name = item.get("requestedUsername")
@@ -136,30 +126,42 @@ async def run_recheck_found(req: RecheckRequest) -> dict:
     return {"results": results, "rate_limited": rate_limited, "retry_after": retry_after}
 
 
-async def run_scan_batch(req: ScanBatchRequest) -> dict:
+async def run_scan_batch(body: dict) -> dict:
+    mode = body.get("mode", "pattern")
+    pattern = str(body.get("pattern", "CVCV"))
+    length = max(3, min(6, int(body.get("length", 4))))
+    letters = bool(body.get("letters", True))
+    digits = bool(body.get("digits", False))
+    underscore = bool(body.get("underscore", False))
+    offset = max(0, int(body.get("offset", 0)))
+    batch_size = max(1, min(100, int(body.get("batch_size", 100))))
+    discord_webhook: Optional[str] = body.get("discord_webhook")
+
     try:
-        if req.mode == "pattern":
-            total = count_pattern(req.pattern)
+        if mode == "pattern":
+            total = count_pattern(pattern)
             candidates = list(
-                itertools.islice(gen_pattern(req.pattern), req.offset, req.offset + req.batch_size)
+                itertools.islice(gen_pattern(pattern), offset, offset + batch_size)
             )
-        else:
-            total = count_bruteforce(req.length, req.letters, req.digits, req.underscore)
+        elif mode == "bruteforce":
+            total = count_bruteforce(length, letters, digits, underscore)
             candidates = list(
                 itertools.islice(
-                    gen_bruteforce(req.length, req.letters, req.digits, req.underscore),
-                    req.offset,
-                    req.offset + req.batch_size,
+                    gen_bruteforce(length, letters, digits, underscore),
+                    offset,
+                    offset + batch_size,
                 )
             )
+        else:
+            raise ApiError(400, f"Unsupported mode: {mode}")
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise ApiError(400, str(exc))
 
     if not candidates:
         return {
             "done": True,
-            "offset": req.offset,
-            "next_offset": req.offset,
+            "offset": offset,
+            "next_offset": offset,
             "total": total,
             "results": [],
             "available": [],
@@ -183,8 +185,8 @@ async def run_scan_batch(req: ScanBatchRequest) -> dict:
                 retry_after = float(ra) if ra and ra.isdigit() else 3.0
                 return {
                     "done": False,
-                    "offset": req.offset,
-                    "next_offset": req.offset,
+                    "offset": offset,
+                    "next_offset": offset,
                     "total": total,
                     "results": [],
                     "available": [],
@@ -192,7 +194,7 @@ async def run_scan_batch(req: ScanBatchRequest) -> dict:
                     "retry_after": retry_after,
                 }
             if resp.status != 200:
-                raise HTTPException(status_code=502, detail=f"Roblox batch API returned {resp.status}")
+                raise ApiError(502, f"Roblox batch API returned {resp.status}")
             data = await resp.json()
             for item in data.get("data", []):
                 req_name = item.get("requestedUsername")
@@ -219,13 +221,13 @@ async def run_scan_batch(req: ScanBatchRequest) -> dict:
                     available.append(name)
                 results.append({"username": name, "status": status})
 
-        if available and req.discord_webhook:
-            await _notify_discord(session, req.discord_webhook, available)
+        if available and discord_webhook:
+            await _notify_discord(session, discord_webhook, available)
 
-    next_offset = req.offset if rate_limited else req.offset + len(candidates)
+    next_offset = offset if rate_limited else offset + len(candidates)
     return {
-        "done": (not rate_limited) and (next_offset >= total or len(candidates) < req.batch_size),
-        "offset": req.offset,
+        "done": (not rate_limited) and (next_offset >= total or len(candidates) < batch_size),
+        "offset": offset,
         "next_offset": next_offset,
         "total": total,
         "results": results,
