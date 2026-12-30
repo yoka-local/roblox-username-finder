@@ -225,7 +225,7 @@
         </div>
         <div>
           <label>Delay Between Batches (ms)</label>
-          <input id="delayMs" type="number" value="350" min="0" />
+          <input id="delayMs" type="number" value="800" min="0" />
         </div>
         <div>
           <label>Discord Webhook URL (optional)</label>
@@ -297,6 +297,7 @@ const LS_FOUND_V1 = "rblx_found_v1";
 const LS_FOUND = "rblx_found_v2";
 const LS_OFFSET = "rblx_offset_v1";
 const LS_RUNNING = "rblx_running_v1";
+const LS_CONFIG = "rblx_config_v1";
 const RECHECK_MS = 60 * 60 * 1000;
 
 let storedMap = new Map();
@@ -311,6 +312,33 @@ if (rawV2) {
     storedMap.set(name.toLowerCase(), { username: name, status: "AVAILABLE", lastChecked: Date.now() });
   }
   if (rawV1.length) saveStored();
+}
+
+function applyConfig(c) {
+  if (!c || typeof c !== "object") return;
+  if (c.mode) setMode(c.mode);
+  if (c.pattern) document.getElementById("pattern").value = c.pattern;
+  if (c.length) document.getElementById("length").value = c.length;
+  if (typeof c.letters === "boolean") document.getElementById("letters").checked = c.letters;
+  if (typeof c.digits === "boolean") document.getElementById("digits").checked = c.digits;
+  if (typeof c.underscore === "boolean") document.getElementById("underscore").checked = c.underscore;
+  if (c.delayMs !== undefined) document.getElementById("delayMs").value = c.delayMs;
+  if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
+}
+
+function saveLocalConfig() {
+  const cfg = currentConfig(running);
+  cfg.delayMs = parseInt(document.getElementById("delayMs").value || "800", 10);
+  localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
+}
+
+try {
+  const rawCfg = localStorage.getItem(LS_CONFIG);
+  if (rawCfg) applyConfig(JSON.parse(rawCfg));
+} catch (_) {}
+
+for (const id of ["pattern", "length", "letters", "digits", "underscore", "delayMs", "webhook"]) {
+  document.getElementById(id).addEventListener("change", saveLocalConfig);
 }
 
 const savedOffset = parseInt(localStorage.getItem(LS_OFFSET) || "0", 10);
@@ -338,10 +366,12 @@ function setMode(nextMode) {
   document.getElementById("tabBrute").classList.toggle("active", !isPat);
   document.getElementById("patternOpts").style.display = isPat ? "block" : "none";
   document.getElementById("bruteOpts").style.display = isPat ? "none" : "grid";
+  if (typeof saveLocalConfig === "function") saveLocalConfig();
 }
 
 function pickPattern(pat) {
   document.getElementById("pattern").value = pat;
+  saveLocalConfig();
 }
 
 function setFilter(next) {
@@ -542,6 +572,7 @@ async function startScan(skipCloudSave = false) {
   if (running) return;
   running = true;
   localStorage.setItem(LS_RUNNING, "1");
+  saveLocalConfig();
   document.getElementById("startBtn").disabled = true;
   document.getElementById("stopBtn").disabled = false;
   setStatus("Scanning", "live");
@@ -549,6 +580,7 @@ async function startScan(skipCloudSave = false) {
 
   currentOffset = parseInt(document.getElementById("offset").value || "0", 10);
   offsetDirty = false;
+  let rlStreak = 0;
 
   while (running) {
     if (offsetDirty) {
@@ -579,12 +611,15 @@ async function startScan(skipCloudSave = false) {
         break;
       }
       if (data.rate_limited) {
-        const waitMs = Math.max(2000, (data.retry_after || 3) * 1000);
+        rlStreak = Math.min(4, rlStreak + 1);
+        const baseWait = Math.max(2000, (data.retry_after || 3) * 1000);
+        const waitMs = Math.min(24000, baseWait * Math.pow(1.6, rlStreak - 1));
         setStatus("Rate Limited", "warn");
         logLine(`429 Rate limited, waiting ${(waitMs / 1000).toFixed(1)}s...`, "log-warn");
         await new Promise(r => setTimeout(r, waitMs));
         continue;
       }
+      rlStreak = 0;
       setStatus("Scanning", "live");
       if (!offsetDirty) {
         currentOffset = data.next_offset;
@@ -643,16 +678,10 @@ async function startScan(skipCloudSave = false) {
           localStorage.setItem(LS_OFFSET, String(data.offset));
           document.getElementById("statOffset").textContent = String(data.offset);
         }
-        if (data.config && typeof data.config === "object") {
-          const c = data.config;
-          if (c.mode) setMode(c.mode);
-          if (c.pattern) document.getElementById("pattern").value = c.pattern;
-          if (c.length) document.getElementById("length").value = c.length;
-          if (typeof c.letters === "boolean") document.getElementById("letters").checked = c.letters;
-          if (typeof c.digits === "boolean") document.getElementById("digits").checked = c.digits;
-          if (typeof c.underscore === "boolean") document.getElementById("underscore").checked = c.underscore;
-          if (c.discord_webhook) document.getElementById("webhook").value = c.discord_webhook;
-          cloudRunning = Boolean(c.running);
+        if (data.config && typeof data.config === "object" && Object.keys(data.config).length > 0) {
+          applyConfig(data.config);
+          saveLocalConfig();
+          cloudRunning = Boolean(data.config.running);
           localStorage.setItem(LS_RUNNING, cloudRunning ? "1" : "0");
         }
         if (Array.isArray(data.stored)) {
