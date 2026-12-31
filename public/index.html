@@ -243,7 +243,14 @@
       <div class="card">
         <div class="panel-head">
           <label style="margin:0;">Stored Usernames (Click to Copy)</label>
-          <div style="display:flex; gap:4px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <select id="lenFilter" onchange="renderFound()" style="width:auto; padding:3px 8px; font-size:11px;">
+              <option value="all">Result Filter: All</option>
+              <option value="3">Result Filter: 3 letter</option>
+              <option value="4">Result Filter: 4 letter</option>
+              <option value="5">Result Filter: 5 letter</option>
+              <option value="6">Result Filter: 6 letter</option>
+            </select>
             <button id="fAll" class="fpill active" onclick="setFilter('all')">All</button>
             <button id="fAvail" class="fpill" onclick="setFilter('avail')">Available</button>
             <button id="fTaken" class="fpill" onclick="setFilter('taken')">Taken</button>
@@ -576,9 +583,11 @@ function renderFound() {
   document.getElementById("statAvail").textContent = availCount;
   document.getElementById("statTotalStored").textContent = allItems.length;
 
+  const lenVal = document.getElementById("lenFilter")?.value || "all";
   const items = allItems.filter(i => {
-    if (filterMode === "avail") return i.status === "AVAILABLE";
-    if (filterMode === "taken") return i.status !== "AVAILABLE";
+    if (filterMode === "avail" && i.status !== "AVAILABLE") return false;
+    if (filterMode === "taken" && i.status === "AVAILABLE") return false;
+    if (lenVal !== "all" && i.username.length !== parseInt(lenVal, 10)) return false;
     return true;
   });
 
